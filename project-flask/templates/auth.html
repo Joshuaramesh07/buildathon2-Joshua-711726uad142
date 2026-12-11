@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}SpendPulse — Sign Up or Log In{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="brand-logo" style="width: 54px; height: 54px; font-size: 1.5rem;">₹</div>
+      <h1>SpendPulse</h1>
+      <p>Track expenses, what you owe, and who owes you — anywhere.</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="flash-msg">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="auth-tabs">
+      <button type="button" id="tabSignup" class="auth-tab {% if mode != 'login' %}active{% endif %}" onclick="switchAuth('signup')">Sign Up</button>
+      <button type="button" id="tabLogin" class="auth-tab {% if mode == 'login' %}active{% endif %}" onclick="switchAuth('login')">Log In</button>
+    </div>
+
+    <form id="signupForm" method="POST" action="{{ url_for('signup') }}" style="{% if mode == 'login' %}display:none;{% endif %}">
+      <div class="form-group">
+        <label for="su-username">Username</label>
+        <input id="su-username" class="form-control" type="text" name="username" placeholder="e.g. Joshua" required />
+      </div>
+      <div class="form-group">
+        <label for="su-email">Email ID</label>
+        <input id="su-email" class="form-control" type="email" name="email" placeholder="you@example.com" required />
+      </div>
+      <div class="form-group">
+        <label for="su-password">Password</label>
+        <input id="su-password" class="form-control" type="password" name="password" placeholder="At least 4 characters" minlength="4" required />
+      </div>
+      <button type="submit" class="primary-btn">Create Account</button>
+    </form>
+
+    <form id="loginForm" method="POST" action="{{ url_for('login') }}" style="{% if mode != 'login' %}display:none;{% endif %}">
+      <div class="form-group">
+        <label for="li-email">Email ID</label>
+        <input id="li-email" class="form-control" type="email" name="email" placeholder="you@example.com" required />
+      </div>
+      <div class="form-group">
+        <label for="li-password">Password</label>
+        <input id="li-password" class="form-control" type="password" name="password" placeholder="Your password" required />
+      </div>
+      <button type="submit" class="primary-btn">Log In</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function switchAuth(mode) {
+  const isSignup = mode === "signup";
+  document.getElementById("signupForm").style.display = isSignup ? "block" : "none";
+  document.getElementById("loginForm").style.display = isSignup ? "none" : "block";
+  document.getElementById("tabSignup").classList.toggle("active", isSignup);
+  document.getElementById("tabLogin").classList.toggle("active", !isSignup);
+}
+</script>
+{% endblock %}

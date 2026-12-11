@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}SpendPulse — Home{% endblock %}
+
+{% block content %}
+<section class="hero-banner">
+  <h1>Hey {{ user.username }}, here's your money pulse</h1>
+  <p>Tap any card below to manage your spending and balances.</p>
+</section>
+
+<main class="home-cards">
+  <a href="{{ url_for('expenses_page') }}" class="nav-card card-expenses">
+    <div class="card-left">
+      <span class="card-tag">01 · Expense Tracker</span>
+      <div class="card-title">My Expenses</div>
+      <div class="card-sub">
+        Total spent: <strong>₹{{ "{:,.2f}".format(expense_summary.grand_total).rstrip('0').rstrip('.') }}</strong>
+      </div>
+    </div>
+    <div class="card-right">
+      <div id="homeMiniPie" class="mini-pie-wrap" aria-label="Expense pie chart"></div>
+    </div>
+  </a>
+
+  <a href="{{ url_for('i_owe_page') }}" class="nav-card card-i-owe">
+    <div class="card-left">
+      <span class="card-tag">02 · Payables</span>
+      <div class="card-title">I Owe</div>
+      <div class="card-sub">
+        {% if i_owe_count == 0 %}
+          All clear — you owe nothing
+        {% elif i_owe_count == 1 %}
+          1 person to pay back
+        {% else %}
+          {{ i_owe_count }} people to pay back
+        {% endif %}
+      </div>
+    </div>
+    <div class="card-right">
+      <div class="big-red-amount">
+        ₹{{ "{:,.2f}".format(i_owe_total).rstrip('0').rstrip('.') }}
+      </div>
+    </div>
+  </a>
+
+  <a href="{{ url_for('owed_to_me_page') }}" class="nav-card card-owed-me">
+    <div class="card-left">
+      <span class="card-tag">03 · Receivables</span>
+      <div class="card-title">Owed to Me</div>
+      <div class="card-sub">
+        {% if owed_to_me_count == 0 %}
+          No pending money from others
+        {% elif owed_to_me_count == 1 %}
+          1 person owes you
+        {% else %}
+          {{ owed_to_me_count }} people owe you
+        {% endif %}
+      </div>
+    </div>
+    <div class="card-right">
+      <div class="big-green-amount">
+        ₹{{ "{:,.2f}".format(owed_to_me_total).rstrip('0').rstrip('.') }}
+      </div>
+    </div>
+  </a>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const homePieData = {{ expense_summary.pie_data | tojson }};
+  renderPieChart(document.getElementById("homeMiniPie"), homePieData, {
+    size: 92,
+    thickness: 24
+  });
+</script>
+{% endblock %}

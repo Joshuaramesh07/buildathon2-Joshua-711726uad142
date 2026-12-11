@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Owed to Me — SpendPulse{% endblock %}
+
+{% block back_link %}
+<a href="{{ url_for('home') }}" class="back-btn" title="Back to Home">←</a>
+{% endblock %}
+
+{% block content %}
+<section class="glass-panel debt-hero">
+  <div class="debt-hero-label">Total Money Owed to You</div>
+  <div id="debtTotalDisplay" class="debt-hero-total" style="color: var(--green);">₹0</div>
+  <div class="debt-hero-hint">Tap + / − to adjust amounts, or swipe left / tap ✓ once they pay you back.</div>
+</section>
+
+<section id="debtListContainer" class="history-list"></section>
+
+<button type="button" class="fab" onclick="openDebtModal()" title="Add Person Who Owes You">+</button>
+
+<div id="debtModal" class="modal-backdrop" onclick="if(event.target === this) closeDebtModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="debtModalTitle">Add Money Owed to Me</h2>
+      <button type="button" class="close-modal" onclick="closeDebtModal()">&times;</button>
+    </div>
+    <form onsubmit="submitDebt(event)">
+      <input type="hidden" id="debtId" value="" />
+      <div class="form-group">
+        <label for="debtPerson">Person Name</label>
+        <input id="debtPerson" class="form-control" type="text" placeholder="e.g. Karthik" required />
+      </div>
+      <div class="form-group">
+        <label for="debtAmount">Amount (₹)</label>
+        <input id="debtAmount" class="form-control" type="number" step="0.01" min="0.01" placeholder="e.g. 500" required />
+      </div>
+      <div class="form-group">
+        <label for="debtNote">Reason / Note (Optional)</label>
+        <input id="debtNote" class="form-control" type="text" placeholder="e.g. Movie ticket" maxlength="120" />
+      </div>
+      <div class="form-group">
+        <label for="debtDate">Date</label>
+        <input id="debtDate" class="form-control" type="date" value="{{ today }}" required />
+      </div>
+      <button type="submit" class="primary-btn">Save</button>
+    </form>
+  </div>
+</div>
+
+<div id="adjustModal" class="modal-backdrop" onclick="if(event.target === this) closeAdjustModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="adjustTitle">Adjust Amount</h2>
+      <button type="button" class="close-modal" onclick="closeAdjustModal()">&times;</button>
+    </div>
+    <form onsubmit="submitAdjust(event)">
+      <input type="hidden" id="adjustId" value="" />
+      <input type="hidden" id="adjustSign" value="1" />
+      <div class="form-group">
+        <label id="adjustLabel" for="adjustAmount">Amount (₹)</label>
+        <input id="adjustAmount" class="form-control" type="number" step="0.01" min="0.01" placeholder="e.g. 100" required />
+      </div>
+      <button type="submit" class="primary-btn">Update Balance</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const DEBT_TYPE = "owed_to_me";
+const DEFAULT_TODAY = "{{ today }}";
+let debtSummary = {{ summary | tojson }};
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (m) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[m]));
+}
+
+function findDebtById(id) {
+  return debtSummary.items.find((it) => it.id === id) || null;
+}
+
+function renderDebtsUI(data) {
+  debtSummary = data;
+  document.getElementById("debtTotalDisplay").textContent = formatINR(data.total);
+  const container = document.getElementById("debtListContainer");
+
+  if (!data.items.length) {
+    container.innerHTML = `<div class="empty-state">Nobody owes you right now. Tap <strong>+</strong> to add a person.</div>`;
+    return;
+  }
+
+  container.innerHTML = data.items.map((item) => `
+    <div class="swipe-container">
+      <div class="swipe-bg">✓ Received &amp; Clear</div>
+      <div class="tx-row swipe-foreground" data-id="${item.id}">
+        <div class="tx-left">
+          <div class="tx-avatar" style="background: linear-gradient(135deg, #10b981, #06b6d4);">
+            ${escapeHtml(item.person_name.charAt(0).toUpperCase())}
+          </div>
+          <div class="tx-meta">
+            <div class="tx-name">${escapeHtml(item.person_name)}</div>
+            <div class="tx-sub">${item.note ? escapeHtml(item.note) + " · " : ""}${item.display_date}</div>
+          </div>
+        </div>
+        <div class="tx-right">
+          <span class="tx-amount" style="color: var(--green);">${formatINR(item.amount)}</span>
+          <div class="row-actions">
+            <button type="button" class="mini-btn" onclick="openAdjustModal(${item.id}, 1)" title="Add more">+</button>
+            <button type="button" class="mini-btn" onclick="openAdjustModal(${item.id}, -1)" title="Received part">−</button>
+            <button type="button" class="mini-btn" onclick="openDebtModal(${item.id})" title="Edit">✏️</button>
+            <button type="button" class="mini-btn success" onclick="deleteDebt(${item.id})" title="Mark Received / Clear">✓</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join("");
+
+  attachSwipeHandlers(".swipe-foreground", deleteDebt);
+}
+
+function openDebtModal(id = null) {
+  const item = id !== null ? findDebtById(id) : null;
+  document.getElementById("debtModal").classList.add("open");
+  if (item) {
+    document.getElementById("debtModalTitle").textContent = "Edit Entry";
+    document.getElementById("debtId").value = item.id;
+    document.getElementById("debtPerson").value = item.person_name;
+    document.getElementById("debtAmount").value = item.amount;
+    document.getElementById("debtNote").value = item.note;
+    document.getElementById("debtDate").value = item.debt_date;
+  } else {
+    document.getElementById("debtModalTitle").textContent = "Add Money Owed to Me";
+    document.getElementById("debtId").value = "";
+    document.getElementById("debtPerson").value = "";
+    document.getElementById("debtAmount").value = "";
+    document.getElementById("debtNote").value = "";
+    document.getElementById("debtDate").value = DEFAULT_TODAY;
+  }
+  setTimeout(() => document.getElementById("debtPerson").focus(), 60);
+}
+
+function closeDebtModal() {
+  document.getElementById("debtModal").classList.remove("open");
+}
+
+async function submitDebt(e) {
+  e.preventDefault();
+  const id = document.getElementById("debtId").value;
+  const payload = {
+    debt_type: DEBT_TYPE,
+    person_name: document.getElementById("debtPerson").value.trim(),
+    amount: parseFloat(document.getElementById("debtAmount").value),
+    note: document.getElementById("debtNote").value.trim(),
+    debt_date: document.getElementById("debtDate").value
+  };
+  const url = id ? `/api/debts/${id}` : "/api/debts";
+  const method = id ? "PUT" : "POST";
+
+  const res = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (res.ok) {
+    renderDebtsUI(await res.json());
+    closeDebtModal();
+  }
+}
+
+function openAdjustModal(id, sign) {
+  const item = findDebtById(id);
+  const name = item ? item.person_name : "Person";
+  document.getElementById("adjustId").value = id;
+  document.getElementById("adjustSign").value = sign;
+  document.getElementById("adjustTitle").textContent = sign > 0 ? `Add to ${name}` : `Received from ${name}`;
+  document.getElementById("adjustLabel").textContent = sign > 0 ? "Extra amount they owe you (₹)" : "Amount they paid back (₹)";
+  document.getElementById("adjustAmount").value = "";
+  document.getElementById("adjustModal").classList.add("open");
+  setTimeout(() => document.getElementById("adjustAmount").focus(), 60);
+}
+
+function closeAdjustModal() {
+  document.getElementById("adjustModal").classList.remove("open");
+}
+
+async function submitAdjust(e) {
+  e.preventDefault();
+  const id = document.getElementById("adjustId").value;
+  const sign = parseInt(document.getElementById("adjustSign").value, 10);
+  const amt = parseFloat(document.getElementById("adjustAmount").value);
+  const res = await fetch(`/api/debts/${id}/adjust`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ delta: sign * amt })
+  });
+  if (res.ok) {
+    renderDebtsUI(await res.json());
+    closeAdjustModal();
+  }
+}
+
+async function deleteDebt(id) {
+  const res = await fetch(`/api/debts/${id}`, { method: "DELETE" });
+  if (res.ok) {
+    renderDebtsUI(await res.json());
+  }
+}
+
+renderDebtsUI(debtSummary);
+</script>
+{% endblock %}

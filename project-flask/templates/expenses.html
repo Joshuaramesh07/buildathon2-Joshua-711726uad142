@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}My Expenses — SpendPulse{% endblock %}
+
+{% block back_link %}
+<a href="{{ url_for('home') }}" class="back-btn" title="Back to Home">←</a>
+{% endblock %}
+
+{% block content %}
+<section class="glass-panel">
+  <div class="pie-stage">
+    <div class="big-pie-wrap">
+      <div id="bigExpensePie"></div>
+      <div class="pie-center-label">
+        <small>Total Spent</small>
+        <strong id="grandTotalText">₹0</strong>
+      </div>
+    </div>
+    <div id="pieLegend" class="pie-legend"></div>
+  </div>
+</section>
+
+<section id="monthlyHistoryContainer"></section>
+
+<button type="button" class="fab" onclick="openExpenseModal()" title="Add Expense">+</button>
+
+<div id="expenseModal" class="modal-backdrop" onclick="if(event.target === this) closeExpenseModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="expenseModalTitle">Add Expense</h2>
+      <button type="button" class="close-modal" onclick="closeExpenseModal()">&times;</button>
+    </div>
+    <form id="expenseForm" onsubmit="submitExpense(event)">
+      <input type="hidden" id="expId" value="" />
+      <div class="form-group">
+        <label for="expAmount">Amount (₹)</label>
+        <input id="expAmount" class="form-control" type="number" step="0.01" min="0.01" placeholder="e.g. 150" required />
+      </div>
+      <div class="form-group">
+        <label for="expCategory">Category</label>
+        <select id="expCategory" class="form-control">
+          {% for cat, meta in categories.items() %}
+          <option value="{{ cat }}">{{ meta.icon }} {{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="expNote">Note / Description</label>
+        <input id="expNote" class="form-control" type="text" placeholder="e.g. Canteen lunch, Bus ticket" maxlength="120" />
+      </div>
+      <div class="form-group">
+        <label for="expDate">Date</label>
+        <input id="expDate" class="form-control" type="date" value="{{ today }}" required />
+      </div>
+      <button type="submit" id="expSubmitBtn" class="primary-btn">Save Expense</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let expenseSummary = {{ summary | tojson }};
+const DEFAULT_TODAY = "{{ today }}";
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (m) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[m]));
+}
+
+function findExpenseById(id) {
+  for (const grp of expenseSummary.monthly_groups) {
+    const found = grp.items.find((it) => it.id === id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function renderExpensesUI(data) {
+  expenseSummary = data;
+  document.getElementById("grandTotalText").textContent = formatINR(data.grand_total);
+
+  renderPieChart(document.getElementById("bigExpensePie"), data.pie_data, {
+    size: 240,
+    thickness: 52
+  });
+
+  const legendEl = document.getElementById("pieLegend");
+  if (!data.pie_data.length) {
+    legendEl.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">Tap the <strong>+</strong> button to add your first expense and light up the chart.</div>`;
+  } else {
+    legendEl.innerHTML = data.pie_data.map((item) => `
+      <div class="legend-item">
+        <span class="legend-dot" style="background:${item.color};"></span>
+        <div class="legend-info">
+          <span class="legend-cat">${item.icon} ${item.category}</span>
+          <span class="legend-val">${formatINR(item.amount)} · ${item.percent}%</span>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  const historyEl = document.getElementById("monthlyHistoryContainer");
+  if (!data.monthly_groups.length) {
+    historyEl.innerHTML = `<div class="empty-state">No expenses recorded yet. Your month-wise history will appear here like Google Pay.</div>`;
+    return;
+  }
+
+  historyEl.innerHTML = data.monthly_groups.map((group) => `
+    <div class="month-section">
+      <div class="month-header">
+        <span class="month-title">${group.label}</span>
+        <span class="month-total">${formatINR(group.total)}</span>
+      </div>
+      <div class="history-list">
+        ${group.items.map((item) => `
+          <div class="tx-row">
+            <div class="tx-left">
+              <div class="tx-avatar" style="background:${item.color};">${item.icon}</div>
+              <div class="tx-meta">
+                <div class="tx-name">${escapeHtml(item.note)}</div>
+                <div class="tx-sub">${item.category} · ${item.display_date}</div>
+              </div>
+            </div>
+            <div class="tx-right">
+              <span class="tx-amount">${formatINR(item.amount)}</span>
+              <div class="row-actions">
+                <button type="button" class="mini-btn" onclick="openExpenseModal(${item.id})" title="Edit">✏️</button>
+                <button type="button" class="mini-btn danger" onclick="deleteExpense(${item.id})" title="Delete">🗑️</button>
+              </div>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `).join("");
+}
+
+function openExpenseModal(id = null) {
+  const item = id !== null ? findExpenseById(id) : null;
+  document.getElementById("expenseModal").classList.add("open");
+  if (item) {
+    document.getElementById("expenseModalTitle").textContent = "Edit Expense";
+    document.getElementById("expId").value = item.id;
+    document.getElementById("expAmount").value = item.amount;
+    document.getElementById("expCategory").value = item.category;
+    document.getElementById("expNote").value = item.note === item.category ? "" : item.note;
+    document.getElementById("expDate").value = item.expense_date;
+  } else {
+    document.getElementById("expenseModalTitle").textContent = "Add Expense";
+    document.getElementById("expId").value = "";
+    document.getElementById("expAmount").value = "";
+    document.getElementById("expCategory").value = "Food";
+    document.getElementById("expNote").value = "";
+    document.getElementById("expDate").value = DEFAULT_TODAY;
+  }
+  setTimeout(() => document.getElementById("expAmount").focus(), 60);
+}
+
+function closeExpenseModal() {
+  document.getElementById("expenseModal").classList.remove("open");
+}
+
+async function submitExpense(e) {
+  e.preventDefault();
+  const id = document.getElementById("expId").value;
+  const payload = {
+    amount: parseFloat(document.getElementById("expAmount").value),
+    category: document.getElementById("expCategory").value,
+    note: document.getElementById("expNote").value.trim(),
+    expense_date: document.getElementById("expDate").value
+  };
+
+  const url = id ? `/api/expenses/${id}` : "/api/expenses";
+  const method = id ? "PUT" : "POST";
+
+  const res = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+
+  if (res.ok) {
+    const updated = await res.json();
+    renderExpensesUI(updated);
+    closeExpenseModal();
+  }
+}
+
+async function deleteExpense(id) {
+  const res = await fetch(`/api/expenses/${id}`, { method: "DELETE" });
+  if (res.ok) {
+    const updated = await res.json();
+    renderExpensesUI(updated);
+  }
+}
+
+renderExpensesUI(expenseSummary);
+</script>
+{% endblock %}
