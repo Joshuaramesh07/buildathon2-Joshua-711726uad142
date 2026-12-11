@@ -12,7 +12,7 @@ import os
 
 # Page configuration
 st.set_page_config(
-    page_title="Iron Man 3D Holo-HUD Studio",
+    page_title="Josh's 3D Holo-HUD Studio",
     layout="wide"
 )
 
