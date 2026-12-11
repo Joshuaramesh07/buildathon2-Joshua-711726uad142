@@ -18,8 +18,17 @@ app = Flask(__name__)
 
 @app.route("/")
 def home():
-    return "<h1>Home</h1><a href='/square/7'>Square of 7</a>"
+    return "<h1>Home Page</h1><p>Try visiting <a href='/square/7'>/square/7</a> or <a href='/cube/3'>/cube/3</a></p>"
 
+# TODO 1, 2, & 3: Route for squaring a number with a link back home
+@app.route("/square/<int:n>")
+def square(n):
+    return f"<h1>{n} × {n} = {n * n}</h1><a href='/'>Home</a>"
+
+# TODO 4: Route for cubing a number
+@app.route("/cube/<int:n>")
+def cube(n):
+    return f"<h1>{n} × {n} × {n} = {n * n * n}</h1><a href='/'>Home</a>"
 
 # TODO 1: add a route for URLs like /square/7
 #   Hint: a route with a variable part looks like @app.route("/hello/<name>").
