@@ -19,6 +19,7 @@ clock = pygame.time.Clock()
 font = pygame.font.SysFont(None, 72)
 
 clicks = 0
+click_positions = []  # Stores (x, y) of each click for TODO 3
 
 running = True
 while running:
@@ -26,20 +27,21 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-        # TODO 1: if this event is a mouse click, add 1 to clicks.
-        #   Hint: look at how QUIT is checked above. The mouse-click event is pygame.MOUSEBUTTONDOWN
+        # TODO 1: Count mouse clicks
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            clicks += 1
+            click_positions.append(event.pos)  # Save click location for TODO 3
 
     # 3. DRAW
     screen.fill((30, 30, 46))
 
-    # TODO 2: show the text "Clicks: 5" (with the real number) in the middle of the window.
-    #   Hint: text is made in two steps:
-    #         text = font.render(f"...", True, (255, 255, 255))     -> turns words into a picture
-    #         screen.blit(text, text.get_rect(center=(400, 300)))  -> sticks it on the screen
+    # TODO 3 (extra): Draw a small circle at every saved click position
+    for pos in click_positions:
+        pygame.draw.circle(screen, (255, 200, 0), pos, 10)
 
-    # TODO 3 (extra): draw a small circle wherever you click.
-    #   Hint: event.pos gives the (x, y) of the click. Remember it in a list, then in DRAW:
-    #         pygame.draw.circle(screen, (255, 200, 0), (x, y), 10)
+    # TODO 2: Render and center the click counter text
+    text = font.render(f"Clicks: {clicks}", True, (255, 255, 255))
+    screen.blit(text, text.get_rect(center=(400, 300)))
 
     pygame.display.flip()
     clock.tick(60)
